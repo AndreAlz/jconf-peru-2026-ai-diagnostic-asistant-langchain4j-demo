@@ -1,0 +1,7 @@
+# Activar únicamente cuando se autorice el acceso del asistente al Docker Engine.
+services:
+  diagnostics-assistant:
+    environment:
+      DOCKER_CONTROL_ENABLED: "true"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock

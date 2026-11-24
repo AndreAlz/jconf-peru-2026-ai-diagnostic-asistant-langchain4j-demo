@@ -1,0 +1,64 @@
+@startuml
+title Flujo del frontend y backend de diagnóstico
+
+|Frontend React|
+start
+:El usuario envía una pregunta;
+if (¿Texto vacío o envío en curso?) then (Sí)
+  :No enviar otra solicitud;
+  stop
+endif
+:POST /api/diagnostics/ask\ncon pregunta y ventana de 30 minutos;
+
+|Backend Spring|
+:Validar pregunta y ventana de tiempo;
+if (¿Solicitud válida?) then (No)
+  :Responder 400;
+else (Sí)
+  if (¿Falta OPENAI_API_KEY?) then (Sí)
+    :Responder 503;
+  else (No)
+    :EvidenceCollector toma una referencia temporal;
+    |Fuentes de datos|
+    :Consultar health de los servicios;
+    :Guardar último health y leer órdenes\ny eventos en PostgreSQL;
+    :Consultar logs de BFF y orders-service en Loki;
+    |Backend Spring|
+    :Leer contexto JSON y Markdown;
+    :Crear OpenAiChatModel con listener\nde observabilidad;
+    :Crear IncidentAnalyst con AiServices\ny registrar DiagnosticTools;
+    |LangChain4j|
+    :Enviar pregunta, contexto y evidencia\ninicial al modelo;
+    while (¿El modelo solicita una @Tool?) is (Sí)
+      :Invocar DiagnosticTools;
+      |Fuentes de datos|
+      :Consultar health, PostgreSQL, Loki o contexto\no, si está permitido, reiniciar un contenedor detenido;
+      |LangChain4j|
+      :Devolver el resultado JSON al modelo;
+    endwhile (No)
+    :Obtener respuesta del analista;
+    |Backend Spring|
+    :Responder 200 con {answer};
+  endif
+endif
+
+|Frontend React|
+if (¿Respuesta 200?) then (Sí)
+  :Mostrar respuesta del analista\ncomo Markdown;
+else (No)
+  if (¿503 por falta de OPENAI_API_KEY?) then (Sí)
+    :GET /api/diagnostics?lookbackMinutes=30;
+    |Backend Spring|
+    :Validar ventana y recopilar evidencia;
+    |Fuentes de datos|
+    :Consultar health, PostgreSQL y Loki;
+    |Backend Spring|
+    :Responder evidencia y modelConfigured;
+    |Frontend React|
+    :Construir y mostrar resumen local\nde salud, base de datos y logs;
+  else (No)
+    :Mostrar el error de la consulta;
+  endif
+endif
+stop
+@enduml

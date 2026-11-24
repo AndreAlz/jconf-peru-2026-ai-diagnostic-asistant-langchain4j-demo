@@ -1,0 +1,53 @@
+{
+  "environment": "Demo JCONF2026",
+  "flow": [
+    "orders-web envía POST /api/bff/orders a orders-bff",
+    "orders-bff envía POST /api/orders a orders-service y propaga la traza",
+    "orders-service registra RECEIVED e INVENTORY_RESERVED, simula autorización de pago y confirma la orden en PostgreSQL; MacBookM1 provoca un rechazo de pago"
+  ],
+  "services": [
+    {
+      "name": "orders-web",
+      "purpose": "Interfaz React para crear y consultar órdenes",
+      "dependencies": ["orders-bff"],
+      "owner": "Andre Alzamora",
+      "flows": ["creación de órdenes", "listado y detalle de órdenes"]
+    },
+    {
+      "name": "orders-bff",
+      "purpose": "API de la interfaz; agrega summary y propaga trazas al servicio de órdenes",
+      "dependencies": ["orders-service", "observability (OTLP)"],
+      "owner": "Andre Alzamora",
+      "flows": [
+        "POST /api/bff/orders",
+        "GET /api/bff/orders",
+        "GET /api/bff/orders/{id}"
+      ]
+    },
+    {
+      "name": "orders-service",
+      "purpose": "Crea, consulta y persiste órdenes; simula inventario y pago dentro del proceso",
+      "dependencies": ["PostgreSQL", "observability (OTLP)"],
+      "owner": "Jose Alzamora",
+      "flows": ["POST /api/orders", "GET /api/orders", "GET /api/orders/{id}"]
+    },
+    {
+      "name": "postgres",
+      "purpose": "Almacena products, orders y order_events",
+      "dependencies": [],
+      "owner": "Hilary Ccama",
+      "flows": ["persistencia de órdenes confirmadas"]
+    },
+    {
+      "name": "diagnostics-web",
+      "purpose": "Chat React con shadcn/ui para consultar el estado y preguntar al agente",
+      "dependencies": ["diagnostics-assistant"],
+      "owner": "Pendiente de asignación (demo)",
+      "flows": [
+        "consulta de salud y logs por chat",
+        "preguntas de diagnóstico",
+        "solicitud de recuperación"
+      ]
+    }
+  ]
+}

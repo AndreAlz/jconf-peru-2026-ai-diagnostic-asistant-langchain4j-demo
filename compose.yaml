@@ -1,0 +1,106 @@
+services:
+  orders-web:
+    build: ./orders-web
+    image: jconf2026/orders-web:local
+    ports:
+      - "127.0.0.1:8082:80" # Aplicación React
+    depends_on:
+      orders-bff:
+        condition: service_started
+
+  diagnostics-web:
+    build: ./diagnostics-web
+    image: jconf2026/diagnostics-web:local
+    ports:
+      - "127.0.0.1:8084:80" # Interfaz React de diagnóstico
+    depends_on:
+      diagnostics-assistant:
+        condition: service_started
+
+  diagnostics-assistant:
+    build: ./diagnostics-assistant
+    image: jconf2026/diagnostics-assistant:local
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5.4-mini}
+      OTLP_ENDPOINT: http://observability:4318
+      LOKI_URL: http://observability:3100
+      ORDERS_SERVICE_URL: http://orders-service:8080
+      ORDERS_BFF_URL: http://orders-bff:8081
+      ORDERS_WEB_URL: http://orders-web:80
+      GRAFANA_URL: http://observability:3000
+      DB_URL: jdbc:postgresql://postgres:5432/orders
+      DB_USER: orders
+      DB_PASSWORD: ${DB_PASSWORD:-orders_dev}
+      BFF_CONTAINER_NAME: jconf2026-orders-bff-1
+      ORDERS_CONTAINER_NAME: jconf2026-orders-service-1
+    ports:
+      - "127.0.0.1:8083:8083" # Asistente de diagnóstico
+    depends_on:
+      postgres:
+        condition: service_healthy
+      observability:
+        condition: service_healthy
+      orders-service:
+        condition: service_started
+      orders-bff:
+        condition: service_started
+      orders-web:
+        condition: service_started
+
+  orders-bff:
+    build: ./orders-bff
+    image: jconf2026/orders-bff:local
+    environment:
+      ORDERS_SERVICE_URL: http://orders-service:8080
+      OTLP_ENDPOINT: http://observability:4318
+    ports:
+      - "127.0.0.1:8081:8081" # API del BFF
+    depends_on:
+      orders-service:
+        condition: service_started
+
+  orders-service:
+    build: ./orders-api
+    image: jconf2026/orders-service:local
+    environment:
+      OTLP_ENDPOINT: http://observability:4318
+      DB_URL: jdbc:postgresql://postgres:5432/orders
+      DB_USER: orders
+      DB_PASSWORD: ${DB_PASSWORD:-orders_dev}
+      SPRING_FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/demo
+    ports:
+      - "127.0.0.1:8080:8080" # API de pedidos
+    depends_on:
+      postgres:
+        condition: service_healthy
+      observability:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: orders
+      POSTGRES_USER: orders
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-orders_dev}
+    ports:
+      - "127.0.0.1:5433:5432" # PostgreSQL para desarrollo local
+    volumes:
+      - orders-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  observability:
+    image: grafana/otel-lgtm:0.41.0
+    ports:
+      - "127.0.0.1:3000:3000" # Grafana
+      - "127.0.0.1:4318:4318" # Collector OTLP/HTTP
+    volumes:
+      - telemetry-data:/data
+
+volumes:
+  telemetry-data:
+  orders-data:
