@@ -114,6 +114,7 @@ function App() {
       let answer: string
       let meta: string
       try {
+        // El chat intenta primero el análisis completo, también para preguntas de estado.
         const analysis = await readJson<Analysis>(await fetch(`${endpoint}/ask`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -122,6 +123,7 @@ function App() {
         answer = analysis.answer
         meta = 'Análisis con IA'
       } catch (cause) {
+        // Solo la falta de clave activa el resumen local; los demás errores se muestran.
         if (!(cause instanceof ApiError && cause.status === 503 && cause.message.includes('OPENAI_API_KEY'))) throw cause
         const evidence = await readJson<Evidence>(await fetch(`${endpoint}?lookbackMinutes=30`))
         answer = statusAnswer(evidence, submitted)

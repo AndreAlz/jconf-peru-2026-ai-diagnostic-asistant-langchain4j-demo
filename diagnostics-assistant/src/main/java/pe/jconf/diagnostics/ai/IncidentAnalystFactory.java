@@ -29,11 +29,13 @@ public class IncidentAnalystFactory {
     }
 
     public IncidentAnalyst create(ChatModel model, Optional<String> authorizedRecoveryService) {
-        // AiServices genera el proxy de IncidentAnalyst y expone los métodos @Tool
-        // de DiagnosticTools para que el modelo pueda pedir datos durante el análisis.
+        // AiServices genera el proxy de IncidentAnalyst. DiagnosticTools siempre
+        // está disponible para consultar evidencia sin modificar el entorno.
         var builder = AiServices.builder(IncidentAnalyst.class)
                 .chatModel(model)
                 .tools(tools)
+                // El guardrail vuelve a validar solo question del JSON antes de
+                // enviar el mensaje al modelo; no evalúa logs ni contexto como órdenes.
                 .inputGuardrails(questionGuardrail)
                 // Un argumento mal formado se devuelve al modelo para que pueda corregirlo.
                 .toolArgumentsErrorHandler((error, context) ->
@@ -41,6 +43,8 @@ public class IncidentAnalystFactory {
                 // Un fallo inesperado de ejecución interrumpe la invocación; no se
                 // convierte en una respuesta aparentemente válida de la herramienta.
                 .toolExecutionErrorHandler(ToolExecutionErrorHandler.failInvocation());
+        // RecoveryTool no es un bean global: se crea solo si esta petición HTTP
+        // autorizó explícitamente uno de los servicios recuperables.
         authorizedRecoveryService.ifPresent(service ->
                 builder.tools(new RecoveryTool(docker, json, observations, service)));
         return builder.build();

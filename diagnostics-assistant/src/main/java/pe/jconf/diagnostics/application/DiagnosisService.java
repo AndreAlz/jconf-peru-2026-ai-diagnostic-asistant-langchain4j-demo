@@ -53,9 +53,11 @@ public class DiagnosisService {
                     .timeout(Duration.ofSeconds(30))
                     .listeners(List.of(modelListener))
                     .build();
+            // El permiso de recuperación proviene únicamente de la pregunta HTTP;
+            // la fábrica registra RecoveryTool solo para ese servicio y esta ejecución.
             IncidentAnalyst analyst = analystFactory.create(model, RecoveryAuthorization.fromQuestion(question));
-            // La evidencia ya recopilada evita empezar sin datos; el modelo puede
-            // volver a consultar las fuentes mediante @Tool si necesita datos actuales.
+            // Los campos JSON separan la petición del usuario de las fuentes de
+            // evidencia. El modelo puede consultar datos actuales mediante @Tool.
             String request = json.writeValueAsString(Map.of(
                     "question", question,
                     "projectContext", context.read(),

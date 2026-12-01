@@ -1,5 +1,5 @@
 @startuml
-title Flujo del frontend y backend de diagnóstico
+title Flujo actual del frontend y backend de diagnóstico
 
 |Frontend React|
 start
@@ -11,40 +11,64 @@ endif
 :POST /api/diagnostics/ask\ncon pregunta y ventana de 30 minutos;
 
 |Backend Spring|
-:Validar pregunta y ventana de tiempo;
-if (¿Solicitud válida?) then (No)
+:Validar cuerpo HTTP y ventana de tiempo;
+if (¿Datos HTTP inválidos?) then (Sí)
   :Responder 400;
-else (Sí)
-  if (¿Falta OPENAI_API_KEY?) then (Sí)
-    :Responder 503;
+else (No)
+  :QuestionGuardrail valida question;
+  if (¿Fuera de alcance o intenta cambiar las reglas?) then (Sí)
+    :Responder 200 con mensaje de rechazo\nsin recopilar evidencia ni llamar al modelo;
   else (No)
-    :EvidenceCollector toma una referencia temporal;
-    |Fuentes de datos|
-    :Consultar health de los servicios;
-    :Guardar último health y leer órdenes\ny eventos en PostgreSQL;
-    :Consultar logs de BFF y orders-service en Loki;
-    |Backend Spring|
-    :Leer contexto JSON y Markdown;
-    :Crear OpenAiChatModel con listener\nde observabilidad;
-    :Crear IncidentAnalyst con AiServices\ny registrar DiagnosticTools;
-    |LangChain4j|
-    :Enviar pregunta, contexto y evidencia\ninicial al modelo;
-    while (¿El modelo solicita una @Tool?) is (Sí)
-      :Invocar DiagnosticTools;
+    if (¿Falta OPENAI_API_KEY?) then (Sí)
+      :Responder 503;
+    else (No)
+      :EvidenceCollector toma una referencia temporal;
       |Fuentes de datos|
-      :Consultar health, PostgreSQL, Loki o contexto\no, si está permitido, reiniciar un contenedor detenido;
-      |LangChain4j|
-      :Devolver el resultado JSON al modelo;
-    endwhile (No)
-    :Obtener respuesta del analista;
-    |Backend Spring|
-    :Responder 200 con {answer};
+      :Consultar health de los servicios;
+      :Guardar último health y leer órdenes\ny eventos en PostgreSQL;
+      :Consultar logs de BFF y orders-service en Loki;
+      |Backend Spring|
+      :Crear OpenAiChatModel con listener\nde observabilidad;
+      :RecoveryAuthorization analiza la pregunta HTTP;
+      :Crear AI Service con DiagnosticTools\ny QuestionGuardrail;
+      if (¿Recuperación explícita de un servicio permitido?) then (Sí)
+        :Registrar RecoveryTool limitado\na ese servicio y esta petición;
+      endif
+      :Leer contexto y crear mensaje JSON\nquestion, projectContext, initialEvidence;
+      if (¿Falló la lectura o serialización?) then (Sí)
+        :Responder 500;
+      else (No)
+        |LangChain4j|
+        :InputGuardrail valida solo question\ndel mensaje JSON;
+        :Enviar el mensaje al modelo;
+        while (¿El modelo solicita una @Tool?) is (Sí)
+          if (¿Solicita RecoveryTool?) then (Sí)
+            |Backend Spring|
+            :Comprobar servicio autorizado;
+            |Fuentes de datos|
+            :Consultar Docker si está habilitado\ny reiniciar solo si el contenedor está detenido;
+          else (No)
+            |Fuentes de datos|
+            :Consultar health, PostgreSQL, Loki o contexto;
+          endif
+          |LangChain4j|
+          :Devolver resultado JSON al modelo;
+        endwhile (No)
+        :Generar respuesta del analista;
+        |Backend Spring|
+        if (¿Falló el análisis o una herramienta?) then (Sí)
+          :Responder 502;
+        else (No)
+          :Responder 200 con {answer};
+        endif
+      endif
+    endif
   endif
 endif
 
 |Frontend React|
 if (¿Respuesta 200?) then (Sí)
-  :Mostrar respuesta del analista\ncomo Markdown;
+  :Mostrar respuesta o mensaje de rechazo\ncomo Markdown;
 else (No)
   if (¿503 por falta de OPENAI_API_KEY?) then (Sí)
     :GET /api/diagnostics?lookbackMinutes=30;
@@ -55,9 +79,13 @@ else (No)
     |Backend Spring|
     :Responder evidencia y modelConfigured;
     |Frontend React|
-    :Construir y mostrar resumen local\nde salud, base de datos y logs;
+    if (¿GET exitoso?) then (Sí)
+      :Construir y mostrar resumen local\nde salud, base de datos y logs;
+    else (No)
+      :Mostrar error de la consulta local;
+    endif
   else (No)
-    :Mostrar el error de la consulta;
+    :Mostrar error de la consulta al backend;
   endif
 endif
 stop

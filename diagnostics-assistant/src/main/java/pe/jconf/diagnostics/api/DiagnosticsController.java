@@ -43,6 +43,8 @@ public class DiagnosticsController {
     @PostMapping("/ask")
     public Map<String, Object> ask(@Valid @RequestBody AskRequest request) {
         int lookback = request.lookbackMinutes() == null ? 30 : validLookback(request.lookbackMinutes());
+        // Se aplica el mismo guardrail antes de consultar fuentes o crear el AI
+        // Service. Una pregunta rechazada recibe un mensaje sin invocar el modelo.
         var validation = questionGuardrail.validateQuestion(request.question());
         if (!validation.isSuccess()) return Map.of("answer", validation.failures().getFirst().message());
         diagnosisService.requireConfigured();

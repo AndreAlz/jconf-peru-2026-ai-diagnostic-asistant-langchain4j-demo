@@ -26,6 +26,8 @@ public final class RecoveryTool {
 
     @Tool("Reinicia el servicio detenido que el usuario autorizó explícitamente. No acepta otro servicio")
     public String restartDownService(@P("Nombre exacto del servicio autorizado") String service) {
+        // Aunque LangChain4j solo registre esta herramienta para una petición
+        // autorizada, cada llamada comprueba de nuevo el servicio elegido.
         return Observation.createNotStarted("diagnostics.tool", observations)
                 .lowCardinalityKeyValue("tool", "restartDownService")
                 .observe(() -> {

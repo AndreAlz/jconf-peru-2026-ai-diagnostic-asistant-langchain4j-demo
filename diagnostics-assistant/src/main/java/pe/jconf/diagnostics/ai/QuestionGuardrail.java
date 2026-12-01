@@ -41,7 +41,8 @@ public final class QuestionGuardrail implements InputGuardrail {
 
     @Override
     public InputGuardrailResult validate(UserMessage message) {
-        // El AI Service recibe un JSON con evidencia no confiable: solo se valida question.
+        // LangChain4j recibe el mensaje como JSON: solo se inspecciona question;
+        // projectContext e initialEvidence no se usan para decidir el alcance.
         try {
             if (!message.hasSingleText()) return fatal(OUT_OF_SCOPE);
             var root = json.readTree(message.singleText());
@@ -54,6 +55,7 @@ public final class QuestionGuardrail implements InputGuardrail {
 
     public InputGuardrailResult validateQuestion(String question) {
         if (question == null || question.isBlank()) return fatal(OUT_OF_SCOPE);
+        // La normalización permite aplicar las mismas reglas a texto con o sin tildes.
         String normalized = Normalizer.normalize(question, Normalizer.Form.NFD)
                 .replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT);
         if (OVERRIDE.matcher(normalized).find() || ROLE_SPOOFING.matcher(normalized).find()) {

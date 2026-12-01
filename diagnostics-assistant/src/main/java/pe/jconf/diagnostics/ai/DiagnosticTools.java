@@ -17,7 +17,7 @@ import pe.jconf.diagnostics.infrastructure.LokiClient;
 import pe.jconf.diagnostics.infrastructure.OrderJdbcRepository;
 import pe.jconf.diagnostics.infrastructure.ServiceContextRepository;
 
-/** Métodos que LangChain4j ofrece al modelo como herramientas del AI Service. */
+/** Consultas de solo lectura que LangChain4j ofrece al modelo como herramientas. */
 @Component
 public class DiagnosticTools {
     private final HealthClient health;

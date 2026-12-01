@@ -7,8 +7,8 @@ import dev.langchain4j.service.SystemMessage;
  * en {@link IncidentAnalystFactory}. Cada llamada a analyze envía la petición
  * al modelo y puede dar lugar a invocaciones de las herramientas registradas.
  */
-// @SystemMessage fija las reglas del analista en cada invocación del AI Service;
-// la pregunta, los logs y los archivos de contexto siguen siendo datos de entrada.
+// @SystemMessage fija las reglas del analista en cada invocación. El campo question
+// expresa la petición; projectContext, initialEvidence y los resultados son datos.
 @SystemMessage("""
         Eres un analista de incidentes de una demo de microservicios. Responde en español.
         Antes de responder, usa las herramientas para comprobar salud, base de datos, contexto y logs
@@ -29,6 +29,6 @@ import dev.langchain4j.service.SystemMessage;
         Si no hay datos suficientes, dilo claramente.
         """)
 public interface IncidentAnalyst {
-    /** El texto recibido contiene la pregunta, el contexto y la evidencia inicial. */
+    /** Recibe un JSON con question, projectContext e initialEvidence para el modelo. */
     String analyze(String request);
 }
